@@ -1,0 +1,22 @@
+# Config de l'agent, à la racine de la cible. Aucun timing en dur dans le code.
+target:
+  container: iow-target
+  probes:
+    - http://iow-target:5000/
+    - http://iow-target:5000/health
+
+observer:
+  error_patterns: ["Traceback", "Error:", "Exception"]
+  probe_interval_s: 5
+  probe_timeout_s: 3
+  crash_dedup_window_s: 30         # un mauvais démarrage = un seul événement
+  suggestion_dedup_window_s: 300   # fenêtre plus longue pour les 4xx
+
+loop:
+  max_attempts: 3
+  grace_period_s: 10               # à réduire à quelques secondes pour la défense
+  cooldown_s: 300                  # par signature de crash
+  max_heals_per_hour: 5
+  max_heals_lifetime: 20
+  kill_switch: false
+  branch: iow/auto-heal

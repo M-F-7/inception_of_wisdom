@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Inception-of-Wisdom</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #ddd; }
+  nav { display: flex; gap: .5rem; align-items: center; padding: .75rem 1rem; background: #1b1b1b; border-bottom: 1px solid #333; }
+  nav button { background: none; border: 1px solid #444; color: #ddd; padding: .4rem .9rem; border-radius: 6px; cursor: pointer; }
+  nav button.active { background: #2d6cdf; border-color: #2d6cdf; }
+  #kill { margin-left: auto; }
+  #kill.on { background: #c0392b; border-color: #c0392b; }
+  section { display: none; padding: 1rem 1.5rem; }
+  section.active { display: block; }
+  pre { background: #1b1b1b; padding: .75rem; border-radius: 6px; overflow: auto; }
+  .todo { color: #e0a84a; }
+</style>
+</head>
+<body>
+<nav>
+  <button data-tab="observer" class="active">Observer</button>
+  <button data-tab="analyst">Analyst</button>
+  <button data-tab="loop">Wisdom Loop</button>
+  <button id="kill">Kill-switch : OFF</button>
+</nav>
+
+<section id="observer" class="active">
+  <h2>Observer</h2>
+  <pre id="status">chargement…</pre>
+  <p class="todo">TODO P1 : logs live (GET /logs), crash events et suggestions dédupliqués (GET /events en SSE).</p>
+</section>
+
+<section id="analyst">
+  <h2>Analyst</h2>
+  <p class="todo">TODO P2 : retrieval libre (POST /retrieve), sélection d'un crash event, diagnostic {summary, files}.</p>
+</section>
+
+<section id="loop">
+  <h2>Wisdom Loop</h2>
+  <p class="todo">TODO P3 : chaque tentative (diagnostic, patch JSON, hash du commit, santé après restart) et l'issue finale.</p>
+</section>
+
+<script>
+  document.querySelectorAll("nav button[data-tab]").forEach(b => b.onclick = () => {
+    document.querySelectorAll("nav button[data-tab], section").forEach(e => e.classList.remove("active"));
+    b.classList.add("active");
+    document.getElementById(b.dataset.tab).classList.add("active");
+  });
+
+  const kill = document.getElementById("kill");
+  function renderKill(on) { kill.classList.toggle("on", on); kill.textContent = "Kill-switch : " + (on ? "ON" : "OFF"); }
+  kill.onclick = () => fetch("/killswitch", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({enabled: !kill.classList.contains("on")})
+    }).then(r => r.json()).then(s => renderKill(s.kill_switch));
+
+  function refresh() {
+    fetch("/status").then(r => r.json()).then(s => {
+      document.getElementById("status").textContent = JSON.stringify(s, null, 2);
+      renderKill(s.kill_switch);
+    }).catch(e => document.getElementById("status").textContent = "erreur : " + e);
+  }
+  refresh(); setInterval(refresh, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+name: iow
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+    ports:
+      - "11434:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["sh", "-c", "ollama pull ${MODEL:-qwen2.5-coder:3b}"]
+    restart: "no"
+
+  # Agent : Observer + Analyst + Wisdom Loop (Python obligatoire)
+  agent:
+    build:
+      context: .
+      args:
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
+    depends_on:
+      ollama-pull:
+        condition: service_completed_successfully
+      target:
+        condition: service_started
+    group_add:
+      - "${DOCKER_GID:-0}"            # accès au socket Docker sans tourner en root
+    environment:
+      TARGET_DIR: /target
+      CHROMA_DIR: /data/chroma
+      COLLECTION: iow
+      OLLAMA_HOST: http://ollama:11434
+      MODEL: ${MODEL:-qwen2.5-coder:3b}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # équivalent root sur l'hôte : image à traiter comme privilégiée
+      - ./workspace/target:/target                   # repo Git de la cible, en lecture-écriture
+      - chroma:/data/chroma
+      - embed-cache:/home/app/.cache
+    ports:
+      - "8000:8000"
+
+  # Service cible : le code est monté, un simple restart prend en compte le patch
+  target:
+    build:
+      context: ./workspace/target
+      args:
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
+    container_name: iow-target
+    environment:
+      APP_PORT: "5000"
+    volumes:
+      - ./workspace/target:/srv/app
+    ports:
+      - "5000:5000"
+    restart: on-failure:3
+
+volumes:
+  ollama:
+  chroma:
+  embed-cache:
